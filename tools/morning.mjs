@@ -169,11 +169,15 @@ if (process.env.MOODLE_ICS_URL && !calendarOnly) {
     progress = merge(await fullJson(gist, 'progress.json'), updates);
     await writeFiles(gist, { 'progress.json': JSON.stringify(progress), [FEED_FILE]: JSON.stringify(feedSnapshot(events)) });
   } catch (e) {
-    console.error('Moodle import failed:', e.message); // never block the rest of the run
-    try { // shown as a maintenance notice (the link may have expired)
+    console.error('Moodle import failed:', e.message, e.cause?.code || ''); // never block the rest of the run
+    // 'link' = Moodle answered but refused / sent nothing (expired link); 'unreachable' = no connection or
+    // Moodle is down (passes by itself); 'failed' = anything else (a bug — see the run's log).
+    const error = /^Moodle (401|403|404)|empty/.test(e.message) ? 'link'
+      : e.message === 'fetch failed' || /^Moodle 5\d\d/.test(e.message) ? 'unreachable' : 'failed';
+    try { // shown as a maintenance notice if it keeps failing (maintenance.js)
       gist = await gh(`/gists/${gist.id}`);
       progress = merge(await fullJson(gist, 'progress.json'), {
-        'status/moodle': { s: 'set', t: now.getTime(), d: { ...(progress['status/moodle']?.d || {}), error: 'failed', errorAt: now.toISOString() } },
+        'status/moodle': { s: 'set', t: now.getTime(), d: { ...(progress['status/moodle']?.d || {}), error, errorAt: now.toISOString() } },
       });
       await writeFiles(gist, { 'progress.json': JSON.stringify(progress) });
     } catch { /* next run */ }
