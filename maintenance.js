@@ -16,7 +16,9 @@ const DAY = 864e5;
 const NEXT_SEM_DAYS = 21;   // before classes end
 const TOKEN_DAYS = 21;      // before a token expires
 const JOB_STALE_H = 26;     // the job checks Moodle every 2 hours
-const SCRIPT_STALE_H = 24;  // the Google script writes mail.json at least every 3 hours
+const MOODLE_FAIL_H = 6;    // Moodle checks failing for this long (link refused, or a bug)
+const MOODLE_DOWN_H = 24;   // …or Moodle unreachable this long (usually maintenance — passes by itself)
+const SCRIPT_STALE_H = 24; // the Google script writes mail.json at least every 3 hours
 const REPO_IDLE_DAYS = 45;  // GitHub turns off scheduled workflows after 60 days without a commit
 const REPO_OFF_DAYS = 60;
 
@@ -73,18 +75,32 @@ export function maintenanceNotices(sem, index, progress, now = new Date()) {
 
   // ---- the automatic job ----
   const moodle = st('moodle');
-  if (moodle?.at && now - new Date(moodle.at) > JOB_STALE_H * 3600e3) {
+  // at = last successful check, errorAt = last failed one; the job ran at whichever is later
+  const failing = moodle?.error && moodle.errorAt > (moodle.at || '');
+  const lastRun = failing ? moodle.errorAt : moodle?.at;
+  const failingH = failing ? (now - new Date(moodle.at || moodle.errorAt)) / 3600e3 : 0;
+  if (lastRun && now - new Date(lastRun) > JOB_STALE_H * 3600e3) {
     out.push({
       id: 'job-stopped', icon: '⚙️',
-      title: `המשימה האוטומטית לא רצה מאז ${date(moodle.at)} — אין התראות ועדכונים מהמודל`,
+      title: `המשימה האוטומטית לא רצה מאז ${date(lastRun)} — אין התראות ועדכונים מהמודל`,
       fix: 'ב-GitHub: המאגר ← Actions ← Morning summary. אם כתוב שהיא מושבתת — Enable workflow; '
         + 'אם הריצות נכשלות — לפתוח אחת ולראות את השגיאה (לרוב טוקן שפג).',
     });
-  } else if (moodle?.error && moodle.errorAt > (moodle.at || '')) {
-    out.push({
+  } else if (failing && failingH >= (moodle.error === 'unreachable' ? MOODLE_DOWN_H : MOODLE_FAIL_H)) {
+    // one failed check is normal (Moodle has hiccups); only a failure that lasts is shown
+    const since = `כבר ${Math.floor(failingH)} שעות`;
+    const newLink = 'במודל: לוח שנה ← ייצוא ← "קבל כתובת" — ולהדביק ב-GitHub, בסוד <bdi>MOODLE_ICS_URL</bdi>.';
+    out.push(moodle.error === 'link' ? {
       id: 'moodle-link', icon: '📥',
-      title: 'הבדיקה במודל נכשלת — ייתכן שהקישור ללוח השנה פג',
-      fix: 'במודל: לוח שנה ← ייצוא ← "קבל כתובת" — ולהדביק ב-GitHub secret <bdi>MOODLE_ICS_URL</bdi>.',
+      title: `המודל דוחה את הקישור ללוח השנה (${since}) — כנראה שהוא פג`, fix: newLink,
+    } : moodle.error === 'unreachable' ? {
+      id: 'moodle-down', icon: '📥',
+      title: `אין חיבור למודל ${since} — מטלות חדשות לא מתעדכנות`,
+      fix: `לרוב המודל בתחזוקה וזה עובר לבד. אם המודל עובד בדפדפן ועדיין אין חיבור — ${newLink}`,
+    } : {
+      id: 'moodle-failed', icon: '📥',
+      title: `הבדיקה במודל נכשלת ${since}`,
+      fix: 'ב-GitHub: המאגר ← Actions ← הריצה האחרונה ← השורה "Moodle import failed" — ולהראות ל-Claude.',
     });
   }
   const repo = st('repo');

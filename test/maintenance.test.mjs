@@ -40,10 +40,17 @@ test('tokens: warned 3 weeks ahead, and after expiry', () => {
   assert.equal(parseGithubExpiry('2027-01-15 08:00:00 UTC').toISOString(), '2027-01-15T08:00:00.000Z');
 });
 
-test('stopped job, failing Moodle link, idle repo, expired Panopto, stalled script, no devices', () => {
+test('stopped job, failing Moodle, idle repo, expired Panopto, stalled script, no devices', () => {
   const now = at('2026-11-26T12:00');
   assert.deepEqual(ids(maintenanceNotices(sem, index, { 'status/moodle': { d: { at: '2026-11-24T10:00:00' } } }, now)), ['job-stopped']);
-  assert.deepEqual(ids(maintenanceNotices(sem, index, { 'status/moodle': { d: { at: '2026-11-26T08:00:00', error: 'failed', errorAt: '2026-11-26T10:00:00' } } }, now)), ['moodle-link']);
+  const moodle = (lastOk, error, errorAt) => ids(maintenanceNotices(sem, index, { 'status/moodle': { d: { at: lastOk, error, errorAt } } }, now));
+  assert.deepEqual(moodle('2026-11-26T08:00:00', 'link', '2026-11-26T10:00:00'), []); // a single failure: nothing yet
+  assert.deepEqual(moodle('2026-11-26T04:00:00', 'link', '2026-11-26T11:00:00'), ['moodle-link']); // 8 hours
+  assert.deepEqual(moodle('2026-11-26T04:00:00', 'failed', '2026-11-26T11:00:00'), ['moodle-failed']);
+  assert.deepEqual(moodle('2026-11-26T04:00:00', 'unreachable', '2026-11-26T11:00:00'), []); // Moodle down: wait a day
+  assert.deepEqual(moodle('2026-11-25T08:00:00', 'unreachable', '2026-11-26T11:00:00'), ['moodle-down']);
+  assert.deepEqual(moodle('2026-11-23T08:00:00', 'unreachable', '2026-11-26T11:00:00'), ['moodle-down']); // the job still runs
+  assert.deepEqual(moodle('2026-11-26T11:00:00', 'link', '2026-11-26T04:00:00'), []); // worked again since
   assert.deepEqual(ids(maintenanceNotices(sem, index, { 'status/repo': { d: { lastCommit: '2026-10-01T10:00:00Z' } } }, now)), ['repo-idle']);
   assert.deepEqual(ids(maintenanceNotices(sem, index, { 'status/repo': { d: { lastCommit: '2026-10-20T10:00:00Z' } } }, now)), []);
   assert.deepEqual(ids(maintenanceNotices(sem, index, { 'status/panopto': { d: { at: '2026-11-20T10:00:00', error: 'expired', errorAt: '2026-11-26T10:00:00' } } }, now)), ['panopto-login']);
