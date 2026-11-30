@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { merge } from '../sync.js';
+import { merge, INBOX_MAX } from '../sync.js';
+import { mailInboxUpdates } from '../mail.js';
+import { readFileSync } from 'node:fs';
 import { keepPlausible, diffShnaton } from '../shnaton.js';
 
 const day = 864e5;
@@ -18,6 +20,27 @@ test('merge drops cleared notifications after two weeks, keeps everything else',
   assert.deepEqual(Object.keys(out).sort(), ['2027A/80430/lecture/1', '2027A/inbox/new-hidden', '2027A/inbox/old-unread']);
   // another copy that still has it doesn't bring it back
   assert.ok(!('2027A/inbox/old-hidden' in merge(out, a, NOW)));
+});
+
+test('merge drops read notifications after a month and keeps at most INBOX_MAX (unread always stay)', () => {
+  const a = {
+    '2027A/inbox/read-40': inbox(40, { read: true }),
+    '2027A/inbox/read-10': inbox(10, { read: true }),
+    '2027A/inbox/unread-40': inbox(40),
+  };
+  assert.deepEqual(Object.keys(merge(a, {}, NOW)).sort(), ['2027A/inbox/read-10', '2027A/inbox/unread-40']);
+  const many = {};
+  for (let i = 0; i < INBOX_MAX + 30; i++) many[`2027A/inbox/n${i}`] = { s: 'set', t: NOW - i * 3600e3, d: { at: new Date(NOW - i * 3600e3).toISOString(), read: i !== INBOX_MAX + 20 } };
+  const out = merge(many, {}, NOW);
+  assert.equal(Object.keys(out).length, INBOX_MAX + 1); // the newest 200, plus one old unread
+  assert.ok(out['2027A/inbox/n0'] && out[`2027A/inbox/n${INBOX_MAX + 20}`] && !out[`2027A/inbox/n${INBOX_MAX + 5}`]);
+});
+
+test('an email older than the keep window is not rebuilt once its entry was dropped', () => {
+  const sem = JSON.parse(readFileSync(new URL('../semesters/2027A.json', import.meta.url)));
+  const msg = (id, daysAgo) => ({ id, from: 'noreply@moodle.huji.ac.il', subject: '83335-מבוא להנדסת חשמל: הודעה', date: new Date(NOW - daysAgo * day).toISOString(), text: '' });
+  const { updates } = mailInboxUpdates(sem, { messages: [msg('old', 40), msg('new', 2)] }, {}, new Date(NOW));
+  assert.deepEqual(Object.keys(updates).filter((k) => k.includes('/inbox/')), ['2027A/inbox/mail-new']);
 });
 
 test('Shnaton: a course that comes back without its sessions keeps the old snapshot', () => {

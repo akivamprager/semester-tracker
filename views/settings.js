@@ -48,10 +48,7 @@ export function viewSettings() {
          <input id="token" type="password" autocomplete="off" placeholder="ghp_…">
          <div class="row"><button class="btn primary" data-action="connect">התחבר</button></div>`}
   </section>
-  ${moodleCard()}
-  ${mailCard()}
-  ${shnatonCard()}
-  ${panoptoCard()}
+  ${connectionsCard()}
   <h3 class="settings-group">התראות ויומן</h3>
   <section class="card" id="push-card"><h2>🔔 התראות</h2><p class="help">טוען…</p></section>
   ${calendarCard()}
@@ -60,24 +57,19 @@ export function viewSettings() {
   ${homeCard()}
   ${readinessCard()}
   ${prayerCard()}
-  <h3 class="settings-group">מתקדם</h3>
-  <section class="card">
-    <h2>סמסטר</h2>
+  <details class="card advanced">
+    <summary><h2>⚙️ מתקדם</h2><small>סמסטר · גיבוי · קיצורי מקלדת</small></summary>
+    <label for="sem-select">סמסטר</label>
     <select id="sem-select">${sems}</select>
-    <p class="help">ההתקדמות נשמרת לכל סמסטר בנפרד. לסמסטר חדש מוסיפים קובץ ב-<code>semesters/</code>.</p>
-  </section>
-  <section class="card desktop-only">
-    <h2>קיצורי מקלדת</h2>
-    <p class="help">${SHORTCUTS_HELP} · ? הצגת הקיצורים</p>
-  </section>
-  <section class="card">
-    <h2>גיבוי ידני</h2>
+    <p class="help">ההתקדמות נשמרת לכל סמסטר בנפרד.</p>
+    <label>גיבוי ידני</label>
     <div class="row">
       <button class="btn" data-action="export">ייצוא לקובץ</button>
       <button class="btn" data-action="import">ייבוא מקובץ</button>
     </div>
     <input id="import-file" type="file" accept="application/json" hidden>
-  </section>`;
+    <p class="help desktop-only">⌨️ ${SHORTCUTS_HELP} · ? הצגת הקיצורים</p>
+  </details>`;
 }
 
 // Number on the app icon (Dock on Mac, home-screen app on iPhone). What it counts is set
@@ -252,24 +244,6 @@ function calendarCard() {
 }
 
 // Moodle: automatic check by the GitHub job (status written to status/moodle) + manual import.
-function panoptoCard() {
-  if (!state.sem.panopto) return '';
-  const st = state.progress['status/panopto']?.d;
-  if (!st) {
-    return `<section class="card"><h2>🎬 הקלטות (Panopto)</h2>
-      <p class="help">עדיין לא חובר. ההתחברות פעם אחת מהמק: <bdi>node tools/panopto-login.mjs</bdi>.</p></section>`;
-  }
-  const failed = st.error && (!st.at || st.errorAt > st.at);
-  const stale = !failed && +now() - +new Date(st.at) > 8 * 3600e3;
-  return `<section class="card"><h2>🎬 הקלטות (Panopto)</h2>
-    <div class="status-line ${failed || stale ? 'warn' : 'ok'}">${failed
-      ? `⚠️ <b>${st.error === 'expired' ? 'ההתחברות ל-Panopto פגה' : 'הבדיקה האחרונה נכשלה'}</b> (${agoLabel(st.errorAt)}).
-         ${st.error === 'expired' ? 'צריך להתחבר מחדש מהמק: <bdi>node tools/panopto-login.mjs</bdi>.' : 'ננסה שוב בבדיקה הבאה.'}`
-      : `${stale ? '⚠️' : '✓'} <b>מחובר</b> — נבדק לאחרונה ${agoLabel(st.at)} (${st.sessions} מפגשים מוקלטים).
-         ליד כל שיעור להשלמה יש ▶ צפה בהקלטה, וב"מועדים בכל הקבוצות" — הקלטה לכל קבוצה.`}</div>
-  </section>`;
-}
-
 export function readinessCard() {
   const on = readinessOn(state.progress);
   return `<section class="card" id="readiness-card">
@@ -281,47 +255,40 @@ export function readinessCard() {
   </section>`;
 }
 
-function shnatonCard() {
-  const st = state.progress['status/shnaton']?.d;
-  if (!st) return '';
-  const stale = +now() - +new Date(st.at) > 8 * 3600e3;
-  return `<section class="card">
-    <h2>🏫 מעקב שנתון</h2>
-    <div class="status-line ${stale ? 'warn' : 'ok'}">${stale ? '⚠️' : '✓'} נבדק לאחרונה ${agoLabel(st.at)} (${st.courses} קורסים).
-      שינוי בשעות, בכיתות, במרצים או במפגשים מגיע ל-🔔.</div>
-  </section>`;
-}
-
-function mailCard() {
-  const st = state.progress['status/mail']?.d;
-  if (!st) {
-    return `<section class="card">
-      <h2>📢 הודעות מהמייל</h2>
-      <p class="help">עדיין לא מחובר. הודעות מהמודל ומהאוניברסיטה שמגיעות ל-Gmail יכולות להופיע כאן ב-🔔 —
-        ההגדרה בסקריפט של Google (<bdi>GIST_TOKEN</bdi> ואז <bdi>setup</bdi>), ההוראות בראש הקובץ <bdi>tools/google-apps-script.gs</bdi>.</p>
-    </section>`;
+// One card for the background connections (written by the GitHub job / Google script):
+// a ✓/⚠️ line each, the fix only when something's wrong; manual Moodle import below.
+function connectionsCard() {
+  const st = (k) => state.progress[`status/${k}`]?.d;
+  const old = (at, hours) => +now() - +new Date(at) > hours * 3600e3;
+  const line = (ok, label, text, fix = '') => `<li class="conn ${ok ? 'ok' : 'warn'}">${ok ? '✓' : '⚠️'} <b>${label}</b> — ${text}${!ok && fix ? `<div class="conn-fix">${fix}</div>` : ''}</li>`;
+  const lines = [];
+  const moodle = st('moodle');
+  if (moodle) {
+    lines.push(line(!old(moodle.at, 6), '📥 מודל', `נבדק ${agoLabel(moodle.at)} (${moodle.events} אירועים). מטלות חדשות, מועדים שזזו ומטלות שנמחקו מתעדכנים לבד.`,
+      'לא נבדק כבר כמה שעות — ייתכן שהקישור למודל פג (קישור חדש ב-GitHub secret <bdi>MOODLE_ICS_URL</bdi>).'));
   }
-  const stale = +now() - +new Date(st.at) > 8 * 3600e3;
+  const mail = st('mail');
+  if (mail) {
+    lines.push(line(!old(mail.at, 8), '📢 מייל', `נבדק ${agoLabel(mail.at)}. הודעות מהקורסים מגיעות ל-🔔 עם התראה; הודעות כלליות — בשקט.`,
+      'לבדוק ב-script.google.com ← Executions.'));
+  }
+  const shnaton = st('shnaton');
+  if (shnaton) {
+    lines.push(line(!old(shnaton.at, 8), '🏫 שנתון', `נבדק ${agoLabel(shnaton.at)} (${shnaton.courses} קורסים). שינוי בשעות, בכיתות או במרצים מגיע ל-🔔.`));
+  }
+  const panopto = state.sem.panopto && st('panopto');
+  if (panopto) {
+    const failed = panopto.error && (!panopto.at || panopto.errorAt > panopto.at);
+    lines.push(line(!failed && !old(panopto.at, 8), '🎬 הקלטות',
+      failed ? `${panopto.error === 'expired' ? 'ההתחברות פגה' : 'הבדיקה האחרונה נכשלה'} (${agoLabel(panopto.errorAt)}).`
+        : `נבדק ${agoLabel(panopto.at)} (${panopto.sessions} מפגשים מוקלטים) — מהם כפתורי ▶ צפה בהקלטה.`,
+      panopto.error === 'expired' ? 'להתחבר מחדש מהמק: <bdi>node tools/panopto-login.mjs</bdi>.' : 'ננסה שוב בבדיקה הבאה.'));
+  }
   return `<section class="card">
-    <h2>📢 הודעות מהמייל</h2>
-    <div class="status-line ${stale ? 'warn' : 'ok'}">${stale ? '⚠️' : '✓'} <b>מחובר</b> — נבדק לאחרונה ${agoLabel(st.at)}.
-      הודעות מהמודל ומהקורסים שלך מגיעות ל-🔔 עם התראה; הודעות כלליות של האוניברסיטה נכנסות בשקט.
-      ${stale ? '<br>לא נבדק כבר כמה שעות — לבדוק ב-script.google.com → Executions.' : ''}</div>
-  </section>`;
-}
-
-function moodleCard() {
-  const st = state.progress['status/moodle']?.d;
-  const stale = st && +now() - +new Date(st.at) > 6 * 3600e3;
-  return `<section class="card">
-    <h2>📥 מודל</h2>
-    ${st
-      ? `<div class="status-line ${stale ? 'warn' : 'ok'}">${stale ? '⚠️' : '✓'} <b>סנכרון אוטומטי</b> — נבדק לאחרונה ${agoLabel(st.at)} (${st.events} אירועים).
-          מטלות חדשות, מועדים שזזו ומטלות שנמחקו מתעדכנים לבד, ומופיעים ב-🔔.
-          ${stale ? '<br>לא נבדק כבר כמה שעות — אם זה נמשך, ייתכן שהקישור למודל פג (צריך קישור חדש ב-GitHub secret).' : ''}</div>`
-      : `<p class="help">אין עדיין סנכרון אוטומטי. אפשר לייבא ידנית:</p>`}
-    <details class="setup" ${st ? '' : 'open'}>
-      <summary>ייבוא ידני מקובץ</summary>
+    <h2>🔌 חיבורים</h2>
+    ${lines.length ? `<ul class="conns">${lines.join('')}</ul>` : '<p class="help">אין סנכרון אוטומטי עם המודל — אפשר לייבא מטלות ידנית:</p>'}
+    <details class="setup" ${moodle ? '' : 'open'}>
+      <summary>ייבוא מטלות מהמודל מקובץ</summary>
       <p class="help">במודל: לוח שנה → ייצוא לוח שנה (כל הקורסים, אירועים אחרונים וקרובים) → ייצוא. בחר כאן את קובץ ה-<bdi>.ics</bdi>
         שירד, או גרור אותו לחלון האפליקציה / שתף אותו לאפליקציה (אנדרואיד). מה שסימנת כבוצע נשאר.</p>
       <div class="row"><button class="btn" data-action="import-ics">בחר קובץ <bdi>.ics</bdi></button></div>
