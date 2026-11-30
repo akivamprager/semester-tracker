@@ -33,6 +33,15 @@ One-off changes: `cancellations` (`course`, `group`, `date`), `extras`
 (`course`, `group`, `date`, `start`, `end`) and permanent room moves `roomChanges`
 (`course`, `group`, `from`, `room`; earlier sessions keep the old room). A group can start late with `"from": "YYYY-MM-DD"`.
 
+## New semester
+`node tools/scaffold-semester.mjs 2027B 67109=1-01,2-01 83335=1-01,2-03 …` builds `semesters/2027B.json`
+from the Shnaton API: every group's weekly slots, rooms and lecturers, the first/last teaching day,
+days with no classes at all (holidays, names left blank) and sessions the catalogue skips for one
+group (cancellations). It prints what to check (quiz hours listed as weekly slots, date-specific
+times or rooms). Then fill in by hand / with Claude: short names, emoji, Moodle links, `info`
+(rules), exams and `tasks`, `topics`, `icsRules`, `panopto`, `minyanim`, and add the semester to
+`semesters/index.json`. Tested by regenerating 2027A: 26 of 27 groups identical to the hand-made file.
+
 ## Develop
 ```
 python3 -m http.server 8321      # then open http://localhost:8321

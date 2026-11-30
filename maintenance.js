@@ -49,8 +49,8 @@ export function maintenanceNotices(sem, index, progress, now = new Date()) {
     out.push({
       id: `next-semester/${sem.id}`, icon: '🗓️',
       title: now > end ? `${sem.name} נגמר — אין עדיין סמסטר הבא` : `${sem.name} נגמר ב-${date(end)} — צריך להכין את הסמסטר הבא`,
-      fix: 'לבקש מ-Claude "תכין את הסמסטר הבא", עם הקורסים והקבוצות (מערכת השעות האישית או צילום מסך). '
-        + 'נכנסים: שעות וכיתות מהשנתון, ימים בלי לימודים, המניינים, תיקיות ההקלטות.',
+      fix: 'שלד מהשנתון (קבוצות, שעות, כיתות, מרצים, חופשות): <bdi>node tools/scaffold-semester.mjs 2027B 67109=1-01,2-01 …</bdi> '
+        + '(קוד קורס = הקבוצות שלך מהמערכת האישית). ואז לבקש מ-Claude להשלים: שמות קצרים, מודל, נהלים, בחינות, המניינים, תיקיות ההקלטות.',
     });
   }
   const started = newer.filter((s) => s.start && new Date(s.start) <= new Date(+now + 3 * DAY)).pop();
