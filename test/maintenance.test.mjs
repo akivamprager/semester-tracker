@@ -19,14 +19,18 @@ test('nothing to do mid-semester with everything running', () => {
   assert.deepEqual(maintenanceNotices(sem, index, progress, now), []);
 });
 
-test('next semester: from 3 weeks before classes end, until it is added', () => {
-  assert.deepEqual(ids(maintenanceNotices(sem, index, {}, at('2026-12-20T12:00'))), []);
-  assert.deepEqual(ids(maintenanceNotices(sem, index, {}, at('2026-12-26T12:00'))), ['next-semester']);
+test('next semester: from 3 weeks before classes end, until it is added — only for the maintainer', () => {
+  const me = { 'status/morning': { d: { devices: 2 } } }; // the job writes status/* only for the maintainer
+  const notices = (idx, now, progress = me) => ids(maintenanceNotices(sem, idx, progress, at(now)).filter((n) => n.id !== 'no-devices'));
+  assert.deepEqual(notices(index, '2026-12-20T12:00'), []);
+  assert.deepEqual(notices(index, '2026-12-26T12:00'), ['next-semester']);
+  assert.deepEqual(notices(index, '2026-12-26T12:00', {}), []); // a friend using the same site
   const withB = { default: '2027A', semesters: [...index.semesters, { id: '2027B', name: 'סמסטר ב׳', start: '2027-03-07' }] };
-  assert.deepEqual(ids(maintenanceNotices(sem, withB, {}, at('2026-12-26T12:00'))), []);
+  assert.deepEqual(notices(withB, '2026-12-26T12:00'), []);
   // the new one starts and the default is still the old one
-  assert.deepEqual(ids(maintenanceNotices(sem, withB, {}, at('2027-03-05T12:00'))), ['switch-semester']);
-  assert.deepEqual(ids(maintenanceNotices(sem, { ...withB, default: '2027B' }, {}, at('2027-03-05T12:00'))), []);
+  assert.deepEqual(notices(withB, '2027-03-05T12:00'), ['switch-semester']);
+  assert.deepEqual(notices(withB, '2027-03-05T12:00', {}), []);
+  assert.deepEqual(notices({ ...withB, default: '2027B' }, '2027-03-05T12:00'), []);
 });
 
 test('tokens: warned 3 weeks ahead, and after expiry', () => {
@@ -60,7 +64,7 @@ test('stopped job, failing Moodle, idle repo, expired Panopto, stalled script, n
 
 test('snooze hides a notice for a week; pushes go out once, then weekly', () => {
   const now = at('2026-12-26T12:00');
-  const list = maintenanceNotices(sem, index, {}, now);
+  const list = maintenanceNotices(sem, index, { 'status/moodle': { d: { at: '2026-12-26T11:00:00' } } }, now);
   const id = list[0].id;
   assert.equal(activeNotices(list, { [MAINT_SNOOZE_KEY]: { d: { [id]: '2027-01-02T12:00:00Z' } } }, now).length, 0);
   assert.equal(activeNotices(list, { [MAINT_SNOOZE_KEY]: { d: { [id]: '2026-12-20T12:00:00Z' } } }, now).length, 1);

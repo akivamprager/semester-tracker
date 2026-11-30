@@ -12,7 +12,7 @@
     else delete root.dataset.theme;
     // theme-color metas (one per device scheme): with a forced theme both get its color.
     const forced = pref === 'light' || pref === 'dark' ? COLORS[pref] : null;
-    document.querySelectorAll('meta[name="theme-color"]').forEach((m) => {
+    /** @type {NodeListOf<HTMLMetaElement>} */ (document.querySelectorAll('meta[name="theme-color"]')).forEach((m) => {
       const scheme = (m.media || '').includes('dark') ? 'dark' : 'light';
       m.content = forced || COLORS[scheme];
     });
@@ -37,7 +37,7 @@
 // The web font loads as a "print" stylesheet so it never holds up the first paint, and is switched
 // on once loaded (an onload="" attribute would be an inline script, which the CSP forbids).
 document.addEventListener('DOMContentLoaded', () => {
-  for (const link of document.querySelectorAll('link[data-font]')) {
+  for (const link of /** @type {NodeListOf<HTMLLinkElement>} */ (document.querySelectorAll('link[data-font]'))) {
     if (link.sheet) link.media = 'all';
     else link.addEventListener('load', () => { link.media = 'all'; });
   }

@@ -42,8 +42,8 @@ export function buildWidget(sem, progress, now, index = null) {
         }
         if (!done(u.key) && u.first.end < until) {
           // recording: own group's, else the group that taught it first, else any
-          const order = [...t.options].sort((a, b) => (b.group === t.mine) - (a.group === t.mine)
-            || (b.group === u.first.group) - (a.group === u.first.group));
+          const order = [...t.options].sort((a, b) => Number(b.group === t.mine) - Number(a.group === t.mine)
+            || Number(b.group === u.first.group) - Number(a.group === u.first.group));
           const hit = recs && order.map(({ group, occ }) => recs[occ[u.n - 1] ? sessionKey(group, occ[u.n - 1]) : '']).find(Boolean);
           catchUp.push({
             ...courseInfo(c), key: u.key, label: `${t.label} ${u.n}`, topic: u.topic || '',

@@ -80,12 +80,12 @@ export function ruleDue(start, rule) {
   for (let k = -7; k <= 7; k++) {
     const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + k, h, m);
     if (d.getDay() !== rule.weekday) continue;
-    if (!best || Math.abs(d - start) < Math.abs(best - start)) best = d;
+    if (!best || Math.abs(+d - +start) < Math.abs(+best - +start)) best = d;
   }
   return best;
 }
 
-export function icsTaskChanges(sem, events, existingTasks, { now } = {}) {
+export function icsTaskChanges(sem, events, existingTasks, { now } = /** @type {{ now?: Date }} */ ({})) {
   const courseCodes = new Set(sem.courses.map((c) => c.code));
   const byId = new Map(existingTasks.map((t) => [t.id, t]));
   // deleted tasks never reach existingTasks (merged task lists leave them out)

@@ -23,7 +23,7 @@ const REPO_IDLE_DAYS = 45;  // GitHub turns off scheduled workflows after 60 day
 const REPO_OFF_DAYS = 60;
 
 const date = (d) => { const x = new Date(d); return `${x.getDate()}.${x.getMonth() + 1}.${String(x.getFullYear()).slice(2)}`; };
-const daysUntil = (d, now) => Math.ceil((new Date(d) - now) / DAY);
+const daysUntil = (d, now) => Math.ceil((+new Date(d) - +now) / DAY);
 const inDays = (n) => (n <= 0 ? 'היום' : n === 1 ? 'מחר' : `בעוד ${n} ימים`);
 // GitHub's header: "2027-01-15 08:00:00 UTC"
 export const parseGithubExpiry = (s) => (s ? new Date(String(s).replace(' UTC', 'Z').replace(' ', 'T')) : null);
@@ -40,9 +40,12 @@ export function maintenanceNotices(sem, index, progress, now = new Date()) {
   const st = (k) => progress[`status/${k}`]?.d;
 
   // ---- the next semester ----
+  // Only for whoever maintains the app (the automatic job writes status/* into their progress):
+  // friends using the same site can't prepare a semester, and get it when it's published.
+  const maintainer = !!(st('moodle') || st('tokens') || st('morning'));
   const newer = (index?.semesters || []).filter((s) => s.id > sem.id);
   const end = new Date(`${sem.end}T23:59`);
-  if (!newer.length && now >= new Date(+end - NEXT_SEM_DAYS * DAY)) {
+  if (maintainer && !newer.length && now >= new Date(+end - NEXT_SEM_DAYS * DAY)) {
     out.push({
       id: `next-semester/${sem.id}`, icon: '🗓️',
       title: now > end ? `${sem.name} נגמר — אין עדיין סמסטר הבא` : `${sem.name} נגמר ב-${date(end)} — צריך להכין את הסמסטר הבא`,
@@ -51,7 +54,7 @@ export function maintenanceNotices(sem, index, progress, now = new Date()) {
     });
   }
   const started = newer.filter((s) => s.start && new Date(s.start) <= new Date(+now + 3 * DAY)).pop();
-  if (started && index.default === sem.id) {
+  if (maintainer && started && index.default === sem.id) {
     out.push({
       id: `switch-semester/${started.id}`, icon: '🔀',
       title: `${started.name} מתחיל — האפליקציה עדיין על ${sem.name}`,
@@ -63,7 +66,7 @@ export function maintenanceNotices(sem, index, progress, now = new Date()) {
   const tokens = st('tokens') || {};
   for (const [which, place] of Object.entries(TOKEN_PLACES)) {
     const exp = parseGithubExpiry(tokens[which]);
-    if (!exp || isNaN(exp)) continue;
+    if (!exp || isNaN(+exp)) continue;
     const n = daysUntil(exp, now);
     if (n > TOKEN_DAYS) continue;
     out.push({
@@ -78,8 +81,8 @@ export function maintenanceNotices(sem, index, progress, now = new Date()) {
   // at = last successful check, errorAt = last failed one; the job ran at whichever is later
   const failing = moodle?.error && moodle.errorAt > (moodle.at || '');
   const lastRun = failing ? moodle.errorAt : moodle?.at;
-  const failingH = failing ? (now - new Date(moodle.at || moodle.errorAt)) / 3600e3 : 0;
-  if (lastRun && now - new Date(lastRun) > JOB_STALE_H * 3600e3) {
+  const failingH = failing ? (+now - +new Date(moodle.at || moodle.errorAt)) / 3600e3 : 0;
+  if (lastRun && +now - +new Date(lastRun) > JOB_STALE_H * 3600e3) {
     out.push({
       id: 'job-stopped', icon: '⚙️',
       title: `המשימה האוטומטית לא רצה מאז ${date(lastRun)} — אין התראות ועדכונים מהמודל`,
@@ -105,7 +108,7 @@ export function maintenanceNotices(sem, index, progress, now = new Date()) {
   }
   const repo = st('repo');
   if (repo?.lastCommit) {
-    const idle = Math.floor((now - new Date(repo.lastCommit)) / DAY);
+    const idle = Math.floor((+now - +new Date(repo.lastCommit)) / DAY);
     if (idle >= REPO_IDLE_DAYS) {
       const left = REPO_OFF_DAYS - idle;
       out.push({
@@ -126,7 +129,7 @@ export function maintenanceNotices(sem, index, progress, now = new Date()) {
     });
   }
   const mail = st('mail');
-  if (mail?.at && now - new Date(mail.at) > SCRIPT_STALE_H * 3600e3) {
+  if (mail?.at && +now - +new Date(mail.at) > SCRIPT_STALE_H * 3600e3) {
     out.push({
       id: 'script-stopped', icon: '📢',
       title: `הסקריפט של Google לא רץ מאז ${date(mail.at)} — אין מיילים, ו-Google Calendar לא מתעדכן`,
@@ -152,5 +155,5 @@ export function activeNotices(notices, progress, now = new Date()) {
 
 /** Which notices to push now: new ones, and ones last pushed a week ago. `sent` = { id: ISO }. */
 export function noticesToPush(notices, sent = {}, now = new Date()) {
-  return notices.filter((n) => !sent[n.id] || now - new Date(sent[n.id]) >= MAINT_REPUSH_DAYS * DAY - 3600e3);
+  return notices.filter((n) => !sent[n.id] || +now - +new Date(sent[n.id]) >= MAINT_REPUSH_DAYS * DAY - 3600e3);
 }

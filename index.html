@@ -48,6 +48,14 @@
     <button data-tab="courses">בחינות ומידע</button>
   </nav>
   <main id="main"></main>
+  <!-- every module app.js imports, fetched in parallel instead of one level at a time (a test checks the list) -->
+  <link rel="modulepreload" href="views/common.js"><link rel="modulepreload" href="views/today.js"><link rel="modulepreload" href="views/todo.js">
+  <link rel="modulepreload" href="views/timetable.js"><link rel="modulepreload" href="views/tasks.js"><link rel="modulepreload" href="views/courses.js">
+  <link rel="modulepreload" href="views/settings.js"><link rel="modulepreload" href="views/inbox.js"><link rel="modulepreload" href="vendor/morphdom.js">
+  <link rel="modulepreload" href="schedule.js"><link rel="modulepreload" href="sync.js"><link rel="modulepreload" href="insights.js">
+  <link rel="modulepreload" href="prayer.js"><link rel="modulepreload" href="maintenance.js"><link rel="modulepreload" href="badge.js">
+  <link rel="modulepreload" href="ics.js"><link rel="modulepreload" href="recordings.js"><link rel="modulepreload" href="calendar.js">
+  <link rel="modulepreload" href="widget.js"><link rel="modulepreload" href="summary.js">
   <script type="module" src="app.js"></script>
 </body>
 </html>

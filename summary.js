@@ -10,7 +10,7 @@ const hm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinute
 function dayDiff(d, now) {
   const a = new Date(now); a.setHours(0, 0, 0, 0);
   const b = new Date(d); b.setHours(0, 0, 0, 0);
-  return Math.round((b - a) / 86400000);
+  return Math.round((+b - +a) / 86400000);
 }
 
 function when(t, now) {

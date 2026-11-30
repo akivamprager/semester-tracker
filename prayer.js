@@ -168,9 +168,9 @@ export function planDay(sem, courses, date, prefs) {
   const mincha = options('mincha')
     .filter((o) => o.start >= addMin(first, -30) && o.end <= addMin(last, 20))
     .sort((a, b) =>
-      workable(b) - workable(a)
-      || (workable(a) ? !!a.minyan.short - !!b.minyan.short : a.overlap - b.overlap)
-      || !!a.minyan.short - !!b.minyan.short
+      Number(workable(b)) - Number(workable(a))
+      || (workable(a) ? Number(!!a.minyan.short) - Number(!!b.minyan.short) : a.overlap - b.overlap)
+      || Number(!!a.minyan.short) - Number(!!b.minyan.short)
       || a.overlap - b.overlap
       || a.start - b.start);
   if (mincha.length) plan.push({ ...mincha[0], alternatives: mincha.slice(1) });

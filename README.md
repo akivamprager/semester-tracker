@@ -36,8 +36,24 @@ One-off changes: `cancellations` (`course`, `group`, `date`), `extras`
 ## Develop
 ```
 python3 -m http.server 8321      # then open http://localhost:8321
-node --test test/
+npm test                         # stamps sw.js, then runs test/
+npm run check                    # type check (TypeScript reading the JS, no build step)
 ```
+
+No framework and no build: the browser runs these files as they are.
+- `app.js`: render(), event handling (one delegated listener per event type, `data-action`), boot
+  and updates. The screens are in `views/`: `today`, `todo` (+ the sessions sheet and
+  recordings), `timetable`, `tasks`, `courses`, `settings`, `inbox`; shared helpers and the app
+  `state` in `views/common.js`.
+- Logic shared with the GitHub job and the tests (no DOM): `schedule.js`, `insights.js`,
+  `summary.js`, `maintenance.js`, `widget.js`, `calendar.js`, `ics.js`, `mail.js`, `prayer.js`.
+- Views return HTML strings; `setHTML()` (views/common.js) applies them with
+  [morphdom](https://github.com/patrick-steele-idem/morphdom) (`vendor/morphdom.js`), which
+  changes only what differs — scroll, the field being typed in and open `<details>` stay.
+- Types: `jsconfig.json` + JSDoc comments where inference isn't enough; `globals.d.ts` declares
+  what the DOM types lack. Nothing of it is shipped.
+- A new module must go in `SHELL` in `sw.js` (offline cache) and get a `<link rel="modulepreload">`
+  in `index.html` — `test/sw.test.mjs` fails otherwise.
 
 ## Morning notification
 A GitHub Action (`.github/workflows/morning.yml`, runs `tools/morning.mjs`) sends a Web Push
