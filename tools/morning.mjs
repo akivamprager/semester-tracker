@@ -83,6 +83,32 @@ const writeFiles = (gist, files) => gh(`/gists/${gist.id}`, {
   body: JSON.stringify({ files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, { content: v }])) }),
 });
 
+// Saves updates into progress.json: re-reads it first so changes a device made meanwhile aren't
+// overwritten, and remembers what was written for checkWrites() at the end of the run.
+const written = {};
+let lastWrite = 0;
+async function saveProgress(updates, extraFiles = {}) {
+  gist = await gh(`/gists/${gist.id}`);
+  progress = merge(await fullJson(gist, 'progress.json'), updates);
+  await writeFiles(gist, { 'progress.json': JSON.stringify(progress), ...extraFiles });
+  for (const k of Object.keys(updates)) if (progress[k]) written[k] = progress[k];
+  lastWrite = Date.now();
+}
+
+// A device that synced in the same second (read before our write, wrote after it) replaced the
+// file with its copy, which lacks what we wrote. Read back once at the end — a few seconds later,
+// so such a write has landed — and put back whatever is missing. (The device's own changes are
+// never lost: it keeps them and sends them again on its next sync.)
+async function checkWrites() {
+  if (!Object.keys(written).length) return;
+  await new Promise((r) => setTimeout(r, Math.max(0, 5000 - (Date.now() - lastWrite))));
+  const current = await fullJson(await gh(`/gists/${gist.id}`), 'progress.json');
+  const lost = Object.fromEntries(Object.entries(written).filter(([k, v]) => !current[k] || current[k].t < v.t));
+  if (!Object.keys(lost).length) return;
+  console.log(`progress.json: a device synced at the same moment and overwrote ${Object.keys(lost).length} of this run's entries — writing them again`);
+  await saveProgress(lost);
+}
+
 // No notifications on Shabbat: Moodle/email pushes are counted instead, and one short
 // "waiting for you" push goes out on the first run after Shabbat (entries still reach 🔔).
 async function notify(push, payload) {
@@ -165,9 +191,7 @@ if (process.env.MOODLE_ICS_URL && !calendarOnly) {
     updates['status/moodle'] = { s: 'set', t: now.getTime(), d: { at: now.toISOString(), events: events.length } };
 
     // c. save: re-read progress first so app changes made meanwhile aren't overwritten
-    gist = await gh(`/gists/${gist.id}`);
-    progress = merge(await fullJson(gist, 'progress.json'), updates);
-    await writeFiles(gist, { 'progress.json': JSON.stringify(progress), [FEED_FILE]: JSON.stringify(feedSnapshot(events)) });
+    await saveProgress(updates, { [FEED_FILE]: JSON.stringify(feedSnapshot(events)) });
   } catch (e) {
     console.error('Moodle import failed:', e.message, e.cause?.code || ''); // never block the rest of the run
     // 'link' = Moodle answered but refused / sent nothing (expired link); 'unreachable' = no connection or
@@ -175,11 +199,9 @@ if (process.env.MOODLE_ICS_URL && !calendarOnly) {
     const error = /^Moodle (401|403|404)|empty/.test(e.message) ? 'link'
       : e.message === 'fetch failed' || /^Moodle 5\d\d/.test(e.message) ? 'unreachable' : 'failed';
     try { // shown as a maintenance notice if it keeps failing (maintenance.js)
-      gist = await gh(`/gists/${gist.id}`);
-      progress = merge(await fullJson(gist, 'progress.json'), {
+      await saveProgress({
         'status/moodle': { s: 'set', t: now.getTime(), d: { ...(progress['status/moodle']?.d || {}), error, errorAt: now.toISOString() } },
       });
-      await writeFiles(gist, { 'progress.json': JSON.stringify(progress) });
     } catch { /* next run */ }
   }
 }
@@ -196,11 +218,7 @@ if (!calendarOnly && gist.files[MAIL_FILE]) {
     if (mail.checkedAt && progress['status/mail']?.d?.at !== mail.checkedAt) {
       updates['status/mail'] = { s: 'set', t: now.getTime(), d: { at: mail.checkedAt, messages: mail.messages?.length || 0 } };
     }
-    if (Object.keys(updates).length) {
-      gist = await gh(`/gists/${gist.id}`);
-      progress = merge(await fullJson(gist, 'progress.json'), updates);
-      await writeFiles(gist, { 'progress.json': JSON.stringify(progress) });
-    }
+    if (Object.keys(updates).length) await saveProgress(updates);
     if (toNotify.length) {
       const shortName = (code) => sem.courses.find((c) => c.code === code)?.short;
       const lines = toNotify.slice(0, 4).map((m) => (m.course ? `${shortName(m.course)}: ${m.subject}` : m.subject));
@@ -245,11 +263,7 @@ if (!calendarOnly && sem.shnatonYear) {
       await notify(push, { title: '🏫 שינויים בשנתון', body: lines.join('\n'), tag: 'shnaton', url: './?inbox=1' });
       pushChanged = true;
     }
-    gist = await gh(`/gists/${gist.id}`);
-    progress = merge(await fullJson(gist, 'progress.json'), updates);
-    const files = { 'progress.json': JSON.stringify(progress) };
-    if (JSON.stringify(snap) !== JSON.stringify(prev)) files[SHNATON_FILE] = JSON.stringify(snap);
-    await writeFiles(gist, files);
+    await saveProgress(updates, JSON.stringify(snap) !== JSON.stringify(prev) ? { [SHNATON_FILE]: JSON.stringify(snap) } : {});
   } catch (e) {
     console.error('Shnaton check failed:', e.message); // never block the rest of the run
   }
@@ -286,9 +300,7 @@ if (!calendarOnly && sem.panopto && process.env.PANOPTO_KEY && gist.files[TOKEN_
     updates['status/panopto'] = { s: 'set', t: now.getTime(), d: { ...(progress['status/panopto']?.d || {}), error: expired ? 'expired' : 'failed', errorAt: now.toISOString() } };
   }
   try {
-    gist = await gh(`/gists/${gist.id}`);
-    progress = merge(await fullJson(gist, 'progress.json'), updates);
-    await writeFiles(gist, { 'progress.json': JSON.stringify(progress) });
+    await saveProgress(updates);
   } catch (e) {
     console.error('Panopto save failed:', e.message);
   }
@@ -305,9 +317,7 @@ if (!calendarOnly && now - new Date(progress['status/tokens']?.d?.at || 0) > 20 
       'status/tokens': { s: 'set', t: now.getTime(), d: { at: now.toISOString(), job: tokenExpiry, scriptGist: mail.tokens?.gist || null, scriptGithub: mail.tokens?.github || null } },
       'status/repo': { s: 'set', t: now.getTime(), d: { lastCommit: last?.commit?.committer?.date || null } },
     };
-    gist = await gh(`/gists/${gist.id}`);
-    progress = merge(await fullJson(gist, 'progress.json'), updates);
-    await writeFiles(gist, { 'progress.json': JSON.stringify(progress) });
+    await saveProgress(updates);
     console.log(`Maintenance: token ${tokenExpiry ? 'expires ' + tokenExpiry.slice(0, 10) : 'has no expiry'}, last commit ${updates['status/repo'].d.lastCommit?.slice(0, 10)}`);
   } catch (e) {
     console.error('Maintenance check failed:', e.message);
@@ -385,10 +395,9 @@ if (!sendMorning) {
   push.lastSent = today;
   pushChanged = true;
   // shown in the app's Settings ("sent today at 07:12 to 3 devices")
-  gist = await gh(`/gists/${gist.id}`);
-  progress = merge(await fullJson(gist, 'progress.json'), {
+  await saveProgress({
     'status/morning': { s: 'set', t: Date.now(), d: { at: new Date().toISOString(), devices: push.subs?.length || 0, sent: !!(summary || force) } },
   });
-  await writeFiles(gist, { 'progress.json': JSON.stringify(progress) });
 }
 if (pushChanged) await writeFiles(gist, { 'push.json': JSON.stringify(push, null, 1) });
+try { await checkWrites(); } catch (e) { console.error('Write check failed:', e.message); }
