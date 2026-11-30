@@ -149,7 +149,7 @@ export function mailInboxUpdates(sem, mail, progress, now, tasks = []) {
         ...(noise || prev?.hidden ? { hidden: true } : {}),
       },
     };
-    if (!prev && loud && !task && +now - new Date(m.date) < PUSH_WITHIN_MS) notify.push({ subject: updates[key].d.text, course });
+    if (!prev && loud && !task && +now - +new Date(m.date) < PUSH_WITHIN_MS) notify.push({ subject: updates[key].d.text, course });
   }
   // direct links (every email each time, so new tasks pick up links from older emails); a link
   // the user pasted is kept, only Moodle's calendar-day link (or none) is replaced
