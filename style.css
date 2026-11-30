@@ -129,7 +129,7 @@ a.pill.rec { text-decoration: none; color: var(--accent); background: color-mix(
 .progress { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 4px 0 6px; }
 .progress div { height: 100%; background: var(--ok); }
 label { display: block; font-size: 14px; margin: 8px 0 4px; }
-input[type=text], input[type=password], select {
+input[type=text], input[type=password], input[type=url], select {
   width: 100%; padding: 9px; border-radius: 10px; border: 1px solid var(--line);
   background: var(--bg); color: var(--text); font-size: 15px;
 }
@@ -409,10 +409,10 @@ nav button.active .badge, .col-title .badge { background: var(--on-color); color
 .segmented button:active { transform: scale(0.97); }
 
 /* Text fields and dropdowns */
-input[type=text], input[type=password], input[type=search], input[type=date], input[type=time], select {
+input[type=text], input[type=password], input[type=url], input[type=search], input[type=date], input[type=time], select {
   transition: border-color 0.15s, box-shadow 0.15s;
 }
-input[type=text]:focus, input[type=password]:focus, input[type=search]:focus,
+input[type=text]:focus, input[type=password]:focus, input[type=url]:focus, input[type=search]:focus,
 input[type=date]:focus, input[type=time]:focus, select:focus {
   outline: none; border-color: var(--accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
@@ -435,7 +435,7 @@ input.switch { transition: background-color 0.2s, box-shadow 0.15s; }
 
 @media (hover: hover) {
   .segmented button:not(.active):hover { background: color-mix(in srgb, var(--accent) 12%, var(--card)); color: var(--accent); }
-  input[type=text]:hover:not(:focus), input[type=password]:hover:not(:focus), input[type=search]:hover:not(:focus),
+  input[type=text]:hover:not(:focus), input[type=password]:hover:not(:focus), input[type=url]:hover:not(:focus), input[type=search]:hover:not(:focus),
   input[type=date]:hover:not(:focus), input[type=time]:hover:not(:focus), select:hover:not(:focus) {
     border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
   }
@@ -451,7 +451,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 button, a, summary, label, input, select { touch-action: manipulation; } /* no double-tap zoom / tap delay */
 /* iOS zooms into fields with text under 16px when focused */
 @media (pointer: coarse) {
-  input[type=text], input[type=password], input[type=search], input[type=date], input[type=time], select { font-size: 16px; }
+  input[type=text], input[type=password], input[type=url], input[type=search], input[type=date], input[type=time], select { font-size: 16px; }
 }
 /* Tablets in portrait (e.g. iPad 820px): use the width instead of a phone-size column */
 @media (min-width: 700px) and (max-width: 999px) {
@@ -618,3 +618,20 @@ nav { view-transition-name: tabs; }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(page-old), ::view-transition-new(page-new) { animation: none; }
 }
+
+/* ⚙️ connections: one line per background service (views/settings.js connectionsCard) */
+.conns { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.conn { font-size: 13px; line-height: 1.5; padding: 7px 10px; border-radius: 10px; }
+.conn.ok { background: color-mix(in srgb, var(--ok) 10%, transparent); }
+.conn.warn { background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.conn-fix { margin-top: 3px; font-weight: 600; }
+/* ⚙️ advanced: rarely used settings, collapsed */
+details.advanced > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 10px; }
+details.advanced > summary::-webkit-details-marker { display: none; }
+details.advanced > summary h2 { margin: 0; }
+details.advanced > summary small { color: var(--muted); }
+details.advanced > summary::after { content: '⌄'; margin-inline-start: auto; color: var(--muted); }
+details.advanced[open] > summary { margin-bottom: 10px; }
+details.advanced[open] > summary::after { content: '⌃'; }
+/* היום: older ungraded practice folded into one line */
+.more-line { display: block; margin-top: 10px; }

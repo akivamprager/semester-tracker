@@ -36,11 +36,19 @@ export function saveLocal(progress) {
   localStorage.setItem(LS_PROGRESS, JSON.stringify(progress));
 }
 
-// Notifications the user cleared (🔔 → נקה הכל) are dropped after a while, so progress.json
-// stays small (GitHub cuts gist files off at 1 MB). Every writer merges through here — the app,
-// the job, an import — so a dropped entry isn't brought back by another copy.
-const INBOX_KEEP_MS = 14 * 864e5;
-const stale = (k, v, now) => k.includes('/inbox/') && v?.d?.hidden && now - (Date.parse(v.d.at) || v.t || 0) > INBOX_KEEP_MS;
+// Old notifications are dropped so progress.json stays small (GitHub cuts gist files off at 1 MB,
+// and every device downloads it on each sync): cleared ones (🔔 → נקה הכל) after 2 weeks, read
+// ones after a month, and beyond the newest INBOX_MAX the oldest read ones. Unread ones stay.
+// Every writer merges through here — the app, the job, an import — so a dropped entry isn't
+// brought back by another copy. (mail.js doesn't rebuild emails older than INBOX_READ_DAYS.)
+const DAY = 864e5;
+const INBOX_HIDDEN_DAYS = 14;
+export const INBOX_READ_DAYS = 30;
+export const INBOX_MAX = 200;
+const isInbox = (k) => k.includes('/inbox/');
+const inboxTime = (v) => Date.parse(v?.d?.at) || v?.t || 0;
+const stale = (k, v, now) => isInbox(k)
+  && ((v?.d?.hidden && now - inboxTime(v) > INBOX_HIDDEN_DAYS * DAY) || (v?.d?.read && now - inboxTime(v) > INBOX_READ_DAYS * DAY));
 
 export function merge(a, b, now = Date.now()) {
   const out = { ...a };
@@ -48,6 +56,8 @@ export function merge(a, b, now = Date.now()) {
     if (!out[k] || v.t > out[k].t) out[k] = v;
   }
   for (const [k, v] of Object.entries(out)) if (stale(k, v, now)) delete out[k];
+  const inbox = Object.keys(out).filter(isInbox).sort((x, y) => inboxTime(out[y]) - inboxTime(out[x]));
+  for (const k of inbox.slice(INBOX_MAX)) if (out[k].d?.read || out[k].d?.hidden) delete out[k];
   return out;
 }
 

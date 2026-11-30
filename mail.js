@@ -8,6 +8,7 @@
 
 import { parseSubmission, matchSubmission } from './insights.js';
 import { cleanTitle } from './ics.js';
+import { INBOX_READ_DAYS } from './sync.js';
 
 export const MAIL_FILE = 'mail.json';
 const MOODLE_SENDER = 'noreply@moodle.huji.ac.il';
@@ -121,6 +122,8 @@ export function mailInboxUpdates(sem, mail, progress, now, tasks = []) {
     const key = `${sem.id}/inbox/mail-${m.id}`;
     const prev = progress[key]?.d;
     if (prev && prev.v === MAIL_FORMAT) continue;
+    // past the inbox's keep window (sync.js drops read ones): don't bring it back as new
+    if (!prev && +now - Date.parse(m.date) > INBOX_READ_DAYS * 864e5) continue;
     const course = mailCourse(sem, m);
     const moodle = m.from === MOODLE_SENDER;
     const noise = isNoise(m);

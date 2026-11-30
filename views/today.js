@@ -40,9 +40,13 @@ export function viewToday(courses) {
 
   // to hand in: overdue, today and tomorrow, graded work due the day after too (the bold ones);
   // exams within a week (with readiness)
-  const tasks = allTasks(courses).filter((t) => !t.done && t.dueDate
+  // Ungraded practice from before the last week isn't shown one by one (it piles up): one line.
+  const weekAgo = new Date(t0); weekAgo.setDate(weekAgo.getDate() - 7);
+  const due = allTasks(courses).filter((t) => !t.done && t.dueDate
     && ((t.kind !== 'exam' && (t.dueDate < dayAfter || dueSoon(t))) || (t.kind === 'exam' && t.dueDate >= t0 && t.dueDate < week)))
     .sort(byUrgency);
+  const oldPractice = due.filter((t) => t.kind === 'practice' && t.dueDate < weekAgo);
+  const tasks = due.filter((t) => !oldPractice.includes(t));
 
   // to catch up: the oldest few
   const bl = backlog(state.sem, courses, state.progress);
@@ -62,9 +66,10 @@ export function viewToday(courses) {
       <h2>${title}</h2>
       ${day.length ? `<div class="slots">${day.map(slotRow).join('')}</div>` : `<div class="empty small">אין יותר שיעורים היום</div>${next}`}
     </section>
-    ${tasks.length ? `<section class="card">
+    ${tasks.length || oldPractice.length ? `<section class="card">
       <h2>להגשה ולבחינה <button class="link" data-tab-link="tasks">לכל המשימות</button></h2>
       ${tasks.map((t) => taskRow(t, courses)).join('')}
+      ${oldPractice.length ? `<button class="link more-line" data-tab-link="tasks">ועוד ${oldPractice.length === 1 ? 'תרגול עצמי ישן אחד' : `${oldPractice.length} תרגולים עצמיים ישנים`} (לא נבדקים) ›</button>` : ''}
     </section>` : ''}
     <section class="card">
       <h2>להשלים ${owed.length ? `<small>${owed.length} שיעורים · ${hoursLabel(bl.total.minutes)}</small>` : ''}</h2>
