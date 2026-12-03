@@ -41,7 +41,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 22
+          node-version: 24 # its OpenSSL offers the hybrid post-quantum key exchange (X25519MLKEM768) by default
       # exact versions from package-lock.json (checked against their hashes), no install scripts
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: node tools/morning.mjs
