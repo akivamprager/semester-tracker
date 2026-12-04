@@ -196,7 +196,7 @@ struct Panel: View {
         if candle != nil || omer != nil || lighting != nil || fast != nil {
             Section(title: "שבת ומועדים") {
                 if let c = candle {
-                    Row(color: "#E0A030") { Text("🕯️ חנוכה: \(c.name) · \(Fmt.time(c.at))").font(.callout) }
+                    Row(color: "#E0A030") { Text("🕎 חנוכה: \(c.name) · \(Fmt.time(c.at))").font(.callout) }
                 }
                 if let o = omer {
                     Row(color: "#C9A227") { Text("🌾 \(o.title)").font(.callout) }
@@ -361,7 +361,7 @@ struct SettingsView: View {
             if mode != MenuBarMode.hidden.rawValue {
                 Toggle("תאריך עברי ליד הסמל (\(HebrewDate.text(model.now)))", isOn: $hebrewDate)
                     .help("מתחלף בשקיעה")
-                Toggle("סמל בחגים ובראש חודש (🕯️ 🍎 🎭 🫓 🌙 …)", isOn: $showHoliday)
+                Toggle("סמל בחגים ובראש חודש (🕎 🍎 🎭 🫓 🌙 …)", isOn: $showHoliday)
                     .help("מתחלף בשקיעה, לפי לוח השנה בארץ")
                 if Hebcal.configured {
                     Toggle("זמן הדלקת נרות, נר חנוכה וספירת העומר", isOn: $showHebcal)
