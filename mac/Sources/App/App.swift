@@ -52,14 +52,14 @@ struct HasemestronApp: App {
         .menuBarExtraStyle(.window)
     }
 
-    /// e.g. "🕯️ נר שלישי ל׳ בכסלו · הדלקה 16:09 · מבוא 10:00"; `red`: candle lighting within the hour
+    /// e.g. "🕎 נר שלישי ל׳ בכסלו · הדלקה 16:09 · מבוא 10:00"; `red`: candle lighting within the hour
     private var labelText: (text: String, red: String?) {
         let now = model.now, ev = showHebcal ? model.hebcal : []
         let title = mode == MenuBarMode.icon.rawValue || !showClass ? "" : model.menuTitle
-        let candle = ev.hanukkah(now) // "🕯️ נר שלישי" in place of the plain 🕯️
+        let candle = ev.hanukkah(now) // "🕎 נר שלישי" in place of the plain 🕎
         var emoji = showHoliday ? Holiday.emoji(now) : ""
-        if candle != nil { emoji = emoji.replacingOccurrences(of: "🕯️", with: "") }
-        let day = [candle.map { "🕯️ \($0.name)" } ?? "", emoji, showHebrewDate ? HebrewDate.text(now) : ""]
+        if candle != nil { emoji = emoji.replacingOccurrences(of: "🕎", with: "") }
+        let day = [candle.map { "🕎 \($0.name)" } ?? "", emoji, showHebrewDate ? HebrewDate.text(now) : ""]
             .filter { !$0.isEmpty }.joined(separator: " ")
         let fix = model.maintenance.isEmpty ? "" : "🔧"
         let lighting = ev.candleLighting(now)
@@ -164,7 +164,7 @@ enum Holiday {
         default: break
         }
         // Hanukkah: 8 days from 25 Kislev (Kislev has 29 or 30 days)
-        if let start = date(y, 3, 25), (0...7).contains(days(from: start, to: d)) { return "🕯️" }
+        if let start = date(y, 3, 25), (0...7).contains(days(from: start, to: d)) { return "🕎" }
         // Yom HaAtzmaut: 5 Iyar, moved off Friday/Saturday to Thursday and off Monday to Tuesday
         if m == 9, let fifth = date(y, 9, 5) {
             let shift = [6: -1, 7: -2, 2: 1][cal.component(.weekday, from: fifth)] ?? 0
