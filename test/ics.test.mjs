@@ -152,3 +152,14 @@ test('Moodle links: the event on its day in Moodle’s calendar; a pasted link i
   assert.deepEqual(icsTaskChanges(semRaw, events, [{ ...old, url: pasted }], { now }), []);
   assert.equal(moodleUrl({ uid: '5@evil.example/x', start: new Date() }), null); // only HUJI's Moodle
 });
+
+test('C exercises: only "closes" sets the due date (not "opens"), and repeated runs agree', () => {
+  const events = [
+    { uid: '1@x', summary: 'Ex4 - Submission opens', start: new Date('2026-12-17T20:00:00+02:00'), category: '67315_1' },
+    { uid: '2@x', summary: 'Ex4 - Submission closes', start: new Date('2026-12-31T23:59:00+02:00'), category: '67315_1' },
+  ];
+  const now = new Date('2026-12-18T10:00:00+02:00');
+  const run = (due) => icsTaskChanges(sem, events, [{ id: '67315-ex4', course: '67315', kind: 'hw', due }], { now }).filter((c) => c.id === '67315-ex4');
+  assert.equal(run('2026-12-17T20:00')[0].d.due, '2026-12-31T23:59');
+  assert.ok(!run('2026-12-31T23:59').some((c) => c.d.due));
+});
