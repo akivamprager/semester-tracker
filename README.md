@@ -1,5 +1,7 @@
 # הסמסטרון — semester companion (lectures, recordings, deadlines)
 
+Working on it with an AI assistant? Routines, rules and decisions are in [AGENTS.md](AGENTS.md).
+
 Static PWA (no build step). Shows every lecture/recitation that already happened in *any*
 group of your courses and that you haven't checked off yet.
 
@@ -10,13 +12,17 @@ group of your courses and that you haven't checked off yet.
 - **Test a date:** append `?now=2026-11-20T12:00` to the URL.
 
 ## New semester
-1. Copy `semesters/2027A.json` to e.g. `semesters/2027B.json`, update `id`, `name`, `start`,
-   `end`, `noClass` (from the HUJI academic calendar) and `courses` (from the Shnaton:
-   each group's `code`, `type` (`lecture`/`recitation`), `lecturer`, `slots` with
-   `day` 0=Sunday … 4=Thursday). Set `myGroups` to your registered groups.
-2. Add it to `semesters/index.json` and make it the `default`.
-3. Push. Old semesters' progress stays (keys are prefixed by semester id).
+`node tools/scaffold-semester.mjs 2027B 67109=1-01,2-01 83335=1-01,2-03 …` builds `semesters/2027B.json`
+from the Shnaton API: every group's weekly slots, rooms and lecturers, the first/last teaching day,
+days with no classes at all (holidays, names left blank) and sessions the catalogue skips for one
+group (cancellations). It prints what to check (quiz hours listed as weekly slots, date-specific
+times or rooms). Then fill in by hand / with an AI assistant: short names, emoji, Moodle links, `info`
+(rules), exams and `tasks`, `topics`, `icsRules`, `panopto`, `minyanim`, and add the semester to
+`semesters/index.json`. Tested by regenerating 2027A: 26 of 27 groups identical to the hand-made file.
+Make it the `default` in `semesters/index.json` when it starts. Old semesters' progress stays (keys
+are prefixed by semester id).
 
+## Semester file
 Optional per course: `info` (list of rules/notes shown in the Courses tab) and `topics`
 (`{"lecture": [...], "recitation": [...]}`, topic of unit #1, #2, …). Semester-level `tasks`
 (`id`, `course`, `kind` `hw`/`exam`, `title`, `due` `YYYY-MM-DD[THH:MM]`, `note`) and
@@ -32,15 +38,6 @@ semester's `icsRules` can ignore events or map them onto existing tasks (e.g.
 One-off changes: `cancellations` (`course`, `group`, `date`), `extras`
 (`course`, `group`, `date`, `start`, `end`) and permanent room moves `roomChanges`
 (`course`, `group`, `from`, `room`; earlier sessions keep the old room). A group can start late with `"from": "YYYY-MM-DD"`.
-
-## New semester
-`node tools/scaffold-semester.mjs 2027B 67109=1-01,2-01 83335=1-01,2-03 …` builds `semesters/2027B.json`
-from the Shnaton API: every group's weekly slots, rooms and lecturers, the first/last teaching day,
-days with no classes at all (holidays, names left blank) and sessions the catalogue skips for one
-group (cancellations). It prints what to check (quiz hours listed as weekly slots, date-specific
-times or rooms). Then fill in by hand / with Claude: short names, emoji, Moodle links, `info`
-(rules), exams and `tasks`, `topics`, `icsRules`, `panopto`, `minyanim`, and add the semester to
-`semesters/index.json`. Tested by regenerating 2027A: 26 of 27 groups identical to the hand-made file.
 
 ## Develop
 ```
