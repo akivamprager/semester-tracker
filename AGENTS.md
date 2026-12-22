@@ -16,10 +16,13 @@ and prepares the course data. Free services only, no server, no build step.
   their senders' addresses, grades or other personal details. `*.local.json`, `mac/gist.local`
   and `mac/hebcal.local` are git-ignored for this reason. Ask the maintainer to type secrets
   where they belong (GitHub secrets, Apps Script properties, the app); never into a chat.
-- **The maintainer commits and pushes.** Finish a change, then give the commands to run from this
-  folder, each in its own code block: `git add -A`, `git commit -m "…"`, `git push`. End the
-  message with a `Co-Authored-By:` line naming the assistant that did the work. If a push that
-  touches `.github/workflows/` is refused: `gh auth refresh -s workflow`.
+- **Commit and push finished work yourself** (the maintainer asked for this on 22.12.2026), without
+  asking each time: checks pass, look through `git status` and the diff for anything private or
+  unrelated, commit, push to `main` (it goes live on the site), and say what was pushed. Use the
+  repo's configured author. End the message with a `Co-Authored-By:` line naming the assistant that
+  did the work. Never force-push or rewrite history without asking. If git is blocked or refused,
+  give the maintainer the commands instead, each in its own code block; for a refused push that
+  touches `.github/workflows/`: `gh auth refresh -s workflow`.
 - **If something is blocked** (sandbox, permissions, a sign-in), give the maintainer the exact
   command to run, one per block, and continue from its output. In a sandbox with a proxy, Node
   needs `NODE_USE_ENV_PROXY=1`.
