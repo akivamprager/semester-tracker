@@ -72,9 +72,10 @@ export function slotRow(x) {
   if (x.personal) return personalRow(x);
   const c = x.course;
   if (x.exam) {
-    return `<div class="slot exam" ${courseStyle(c)}>
+    // an exam of a course outside this semester (e.g. a second sitting of an earlier one) has no `c`
+    return `<div class="slot exam" ${c ? courseStyle(c) : 'style="--c:#64748b"'}>
       <div class="slot-time">${x.exam.due.includes('T') ? hm(x.start) : 'כל היום'}</div>
-      <div class="slot-body"><div class="name">📝 ${esc(x.exam.title)} <span class="course-tag colored" ${courseStyle(c)}>${c.emoji} <bdi>${esc(c.short)}</bdi></span></div></div>
+      <div class="slot-body"><div class="name">📝 ${esc(x.exam.title)}${c ? ` <span class="course-tag colored" ${courseStyle(c)}>${c.emoji} <bdi>${esc(c.short)}</bdi></span>` : ''}</div></div>
     </div>`;
   }
   const t0 = now();

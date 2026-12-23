@@ -48,6 +48,8 @@ and prepares the course data. Free services only, no server, no build step.
    open deadlines and service health. Read-only.
 2. Summarize what needs action first (dates, rooms, quizzes, what is still open), then changes
    worth knowing. Skip receipts and reminders. Emails correct each other: the latest wins.
+   Also report courses that aren't in the semester file but may still have an exam (a second sitting
+   of an earlier course): the app doesn't know them until someone adds the exam.
 3. Compare with the semester file and propose edits (next section).
 4. Mention lessons not yet watched that are part of a coming exam's material.
 
@@ -66,6 +68,7 @@ recordings arrive by themselves, so edit only what they can't know. Days are 0 =
 | Something to know on one day | `dayNotes` (also shown the day before, as "מחר") |
 | An exam's room or material | the task's `title` / `note` in `tasks` |
 | An exam or task that doesn't apply | `"deleted": true` with a note; don't remove the entry |
+| An exam of a course outside this semester | not here (this file is public and shared with friends): the maintainer adds it in the app (משימות → + מטלה חדשה, any course), or on request write `"<sem>/taskdata/<new id>"` → `{ "s": "set", "t": <ms now>, "d": { "course": "<5-digit code>", "kind": "exam", "title", "due", "note" } }` to their progress, as in the ticking routine. With the real code, mail about that course also notifies |
 | Course rules, office hours, staff | the course's `info` (no email addresses of staff) |
 | Lesson topics, or a mark such as ⭐ for a good review | the course's `topics`, by lesson number |
 | Quizzes held inside certain recitations | `inPerson` |

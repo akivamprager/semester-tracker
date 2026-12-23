@@ -58,7 +58,8 @@ function taskForm(t, courses) {
   const [date, time] = (t.due || '').split('T');
   const opts = courses
     .map((c) => `<option value="${c.code}" ${c.code === t.course ? 'selected' : ''}>${c.emoji} ${esc(c.short)}</option>`)
-    .join('');
+    .join('') + (t.course && !courses.some((c) => c.code === t.course)
+    ? `<option value="${esc(t.course)}" selected>${esc(t.course)} (לא מהסמסטר הזה)</option>` : '');
   return `<form class="task-form" data-id="${esc(t.id)}">
     <label>קורס</label><select name="course">${opts}</select>
     <label>כותרת</label><input type="text" name="title" value="${esc(t.title)}" required>

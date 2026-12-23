@@ -81,3 +81,15 @@ test('direct links: Moodle emails → the task (by rule or same name); pasted li
     [{ ...tasks[0], url: pasted }]);
   assert.equal(Object.keys(updates).some((k) => k.includes('/taskdata/')), false);
 });
+
+test('mail of a course outside the semester is quiet, unless it has an exam still ahead', () => {
+  const at = new Date('2026-12-23T12:00:00Z');
+  const m = { messages: [{ id: 'x', from: 'noreply@moodle.huji.ac.il', subject: '12345_1-קורס אחר: הרשמה למועד ב׳', date: '2026-12-23T11:00:00Z', text: 'x' }] };
+  const run = (tasks) => mailInboxUpdates(sem, m, {}, at, tasks);
+  const exam = (due) => ({ id: 'e', course: '12345', kind: 'exam', title: 'מועד ב׳', dueDate: new Date(due) });
+  assert.equal(run([]).notify.length, 0);
+  assert.equal(run([exam('2026-12-01')]).notify.length, 0); // already over
+  const ahead = run([exam('2027-01-10')]);
+  assert.deepEqual(ahead.notify.map((n) => n.subject), ['הרשמה למועד ב׳']);
+  assert.equal(ahead.updates['2027A/inbox/mail-x'].d.read, false);
+});

@@ -3,6 +3,12 @@ import { allTasks, byDue, courseStyle, courseTitle, esc, fmt, statusOf } from '.
 
 export function viewCourses(courses) {
   const tasks = allTasks(courses);
+  // exams of courses outside this semester (added by hand, e.g. a second sitting of an earlier one)
+  const others = tasks.filter((t) => t.kind === 'exam' && !courses.some((c) => c.code === t.course)).sort(byDue);
+  const otherCard = others.length ? `<section class="card">
+      <h2>📝 בחינות של קורסים אחרים</h2>
+      ${others.map((t) => `<div class="meta"><b>${esc(t.title)}</b>: ${t.dueDate ? fmt(t.dueDate, t.due.includes('T')) : 'טרם נקבע'}${t.note ? `<br>${esc(t.note)}` : ''}</div>`).join('')}
+    </section>` : '';
   return courses.map((c) => {
     const units = c.types.flatMap((t) => t.units.map((u) => ({ ...u, label: t.label })));
     const avail = units.filter((u) => u.available).length;
@@ -31,5 +37,5 @@ export function viewCourses(courses) {
         ${c.url ? `<a class="link" href="${esc(c.url)}" target="_blank" rel="noopener">שנתון ↗</a>` : ''}
       </div>
     </section>`;
-  }).join('');
+  }).join('') + otherCard;
 }

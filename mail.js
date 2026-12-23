@@ -127,7 +127,10 @@ export function mailInboxUpdates(sem, mail, progress, now, tasks = []) {
     const course = mailCourse(sem, m);
     const moodle = m.from === MOODLE_SENDER;
     const noise = isNoise(m);
-    const loud = !!course && !noise;
+    // also a course outside this semester with an exam still ahead (e.g. a second sitting)
+    const other = course ? '' : (m.subject || '').match(/(?<!\d)\d{5}(?!\d)/)?.[0];
+    const examAhead = !!other && tasks.some((t) => t.kind === 'exam' && t.course === other && t.dueDate > now);
+    const loud = (!!course || examAhead) && !noise;
     const { body, link } = mailBody(m);
     // a submission confirmation: tick the task (only when the email is new, so a later
     // un-tick by the user is never overridden)

@@ -90,13 +90,14 @@ export function dailySummary(sem, progress, now) {
     const c = courses.find((x) => x.code === code);
     return c ? `${c.emoji} ${c.short}` : '';
   };
+  const label = (t) => [t.title, short(t.course)].filter(Boolean).join(' – '); // no course: just the title
   const items = [
     ...tasks
       .filter((t) => t.kind === 'exam' && t.dueDate && t.dueDate >= now && t.dueDate <= soon)
-      .map((t) => ({ d: t.dueDate, text: `📝 ${t.title} – ${short(t.course)} ${when(t, now)}` })),
+      .map((t) => ({ d: t.dueDate, text: `📝 ${label(t)} ${when(t, now)}` })),
     ...tasks
       .filter((t) => t.kind === 'hw' && t.dueDate && t.dueDate <= soon)
-      .map((t) => ({ d: t.dueDate, text: `${t.title} – ${short(t.course)} ${when(t, now)}` })),
+      .map((t) => ({ d: t.dueDate, text: `${label(t)} ${when(t, now)}` })),
   ].sort((a, b) => a.d - b.d);
   if (items.length) {
     const shown = items.slice(0, 5).map((x) => x.text);
