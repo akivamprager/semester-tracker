@@ -116,8 +116,8 @@ through the Mac, new deadlines are missing: say so, and suggest a manual import 
 
 ## Open items (update as they close)
 
-- The block on Moodle and the Shnaton (began 21.12.2026, constant from 24.12): the Mac relay is new, so
-  check that it works in practice (`status/moodle` shows `relay: true`). `huji-rooms` has no relay yet.
+- The block on Moodle and the Shnaton (began 21.12.2026, constant from 24.12): the Mac relay works
+  for Moodle (first used 25.12); check that `status/shnaton` gets `relay: true` too. `huji-rooms` has no relay.
 - Semester B 2026/27: waiting for the maintainer's courses and groups.
 - The Google script's `GIST_TOKEN` expires on 30.6.2027: replace it with the no-expiry gist token the
   job uses. The app shows a 🔧 notice three weeks before.

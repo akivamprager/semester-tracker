@@ -128,6 +128,7 @@ enum Relay {
     private static func get(_ url: URL, _ site: String) async throws -> Data {
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         req.timeoutInterval = 30
+        req.setValue("he", forHTTPHeaderField: "Accept-Language") // Moodle translates names; the job gets Hebrew
         let data: Data, res: URLResponse
         do { (data, res) = try await URLSession.shared.data(for: req) } catch { throw Failure(message: "אין חיבור: \(site)") }
         guard let code = (res as? HTTPURLResponse)?.statusCode, code == 200 else {
