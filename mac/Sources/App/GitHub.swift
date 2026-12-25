@@ -60,6 +60,34 @@ enum GitHub {
         }
     }
 
+    /// Text of the named files in the private gist (missing ones left out).
+    static func privateFiles(_ names: [String], token: String) async throws -> [String: String] {
+        let id = try await privateGistID(token: token)
+        let gist = try await request("GET", "/gists/\(id)", token: token) as? [String: Any] ?? [:]
+        let files = gist["files"] as? [String: Any] ?? [:]
+        var out: [String: String] = [:]
+        for name in names {
+            guard let f = files[name] as? [String: Any] else { continue }
+            if f["truncated"] as? Bool == true {
+                guard let raw = f["raw_url"] as? String, let url = URL(string: raw) else { throw Failure(message: "\(name) לא נטען") }
+                var req = URLRequest(url: url)
+                req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+                let (data, res) = try await URLSession.shared.data(for: req)
+                guard (res as? HTTPURLResponse)?.statusCode == 200 else { throw Failure(message: "\(name) לא נטען") }
+                out[name] = String(decoding: data, as: UTF8.self)
+            } else {
+                out[name] = f["content"] as? String
+            }
+        }
+        return out
+    }
+
+    /// Writes one file in the private gist; the others aren't touched.
+    static func writePrivate(_ name: String, _ obj: [String: Any], token: String) async throws {
+        let id = try await privateGistID(token: token)
+        _ = try await request("PATCH", "/gists/\(id)", token: token, body: ["files": [name: ["content": try json(obj)]]])
+    }
+
     /// When the token expires, as GitHub reports it ("2027-01-15 08:00:00 UTC"); nil = never.
     /// /rate_limit doesn't count against the rate limit.
     static func tokenExpiry(token: String) async throws -> Date? {
@@ -120,9 +148,14 @@ enum GitHub {
 
 enum Keychain {
     private static let service = "io.github.akivamprager.semestron"
-    private static let account = "gist-token"
 
-    static var token: String? {
+    static var token: String? { read("gist-token") }
+    static func save(_ token: String?) { write(token, "gist-token") }
+    /// Moodle's calendar export address (holds a private key), for Relay.swift.
+    static var moodleLink: String? { read("moodle-ics") }
+    static func saveMoodleLink(_ link: String?) { write(link, "moodle-ics") }
+
+    private static func read(_ account: String) -> String? {
         let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                 kSecAttrAccount as String: account, kSecReturnData as String: true]
         var out: AnyObject?
@@ -130,13 +163,13 @@ enum Keychain {
         return String(decoding: data, as: UTF8.self)
     }
 
-    static func save(_ token: String?) {
+    private static func write(_ value: String?, _ account: String) {
         let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service,
                                    kSecAttrAccount as String: account]
         SecItemDelete(base as CFDictionary)
-        guard let token, !token.isEmpty else { return }
+        guard let value, !value.isEmpty else { return }
         var add = base
-        add[kSecValueData as String] = Data(token.utf8)
+        add[kSecValueData as String] = Data(value.utf8)
         SecItemAdd(add as CFDictionary, nil)
     }
 }

@@ -24,6 +24,7 @@ import { WIDGET_FILE, buildWidget, widgetFile, sameWidget } from '../widget.js';
 import { TOKEN_FILE, encrypt, decrypt, refreshToken, folderSessions } from './panopto-lib.mjs';
 import { merge } from '../sync.js';
 import { isShabbat } from '../prayer.js';
+import { RELAY_FILE, isUnreachable, pickRelay } from '../relay.js';
 import { SHNATON_FILE, SHNATON_API, courseSnapshot, diffShnaton, keepPlausible } from '../shnaton.js';
 import { maintenanceNotices, activeNotices, noticesToPush } from '../maintenance.js';
 
@@ -80,7 +81,7 @@ const fullJson = async (gist, name) => {
 };
 const writeFiles = (gist, files) => gh(`/gists/${gist.id}`, {
   method: 'PATCH',
-  body: JSON.stringify({ files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, { content: v }])) }),
+  body: JSON.stringify({ files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, v === null ? null : { content: v }])) }),
 });
 
 // Saves updates into progress.json: re-reads it first so changes a device made meanwhile aren't
@@ -150,12 +151,32 @@ const entry = index.semesters.find((s) => s.id === index.default) || index.semes
 const sem = JSON.parse(readFileSync(new URL(`../semesters/${entry.file}`, import.meta.url)));
 let progress = await fullJson(gist, 'progress.json');
 
+// A copy the Mac uploaded because the university blocks this job (relay.js), or null.
+const direct = {}; // sites this run reached by itself
+async function relayed(name, error) {
+  if (!isUnreachable(error)) return null;
+  const relay = gist.files[RELAY_FILE] ? await fullJson(gist, RELAY_FILE) : null;
+  const entry = pickRelay(relay, name, progress[`status/${name}`]?.d?.at, now);
+  if (entry) console.log(`${name}: can't be reached from here — using the Mac's copy from ${entry.at}`);
+  return entry;
+}
+
 // ---- 1. Moodle ----
 if (process.env.MOODLE_ICS_URL && !calendarOnly) {
   try {
-    const res = await fetch(process.env.MOODLE_ICS_URL);
-    if (!res.ok) throw new Error(`Moodle ${res.status}`);
-    const events = parseIcs(await res.text());
+    let copy = null;
+    let ics;
+    try {
+      const res = await fetch(process.env.MOODLE_ICS_URL);
+      if (!res.ok) throw new Error(`Moodle ${res.status}`);
+      ics = await res.text();
+      direct.moodle = true;
+    } catch (e) {
+      copy = await relayed('moodle', e);
+      if (!copy) throw e;
+      ics = copy.ics;
+    }
+    const events = parseIcs(ics);
     if (!events.length) throw new Error('Moodle export is empty (link expired?)');
     const prev = gist.files[FEED_FILE] ? fileJson(gist, FEED_FILE) : null;
     const courses = computeUnits(sem, now);
@@ -188,7 +209,7 @@ if (process.env.MOODLE_ICS_URL && !calendarOnly) {
     }
     console.log(`Moodle: ${Object.keys(updates).length} progress update(s)`);
     // shown in the app's Settings ("last checked …")
-    updates['status/moodle'] = { s: 'set', t: now.getTime(), d: { at: now.toISOString(), events: events.length } };
+    updates['status/moodle'] = { s: 'set', t: now.getTime(), d: { at: copy?.at || now.toISOString(), events: events.length, ...(copy ? { relay: true } : {}) } };
 
     // c. save: re-read progress first so app changes made meanwhile aren't overwritten
     await saveProgress(updates, { [FEED_FILE]: JSON.stringify(feedSnapshot(events)) });
@@ -197,7 +218,7 @@ if (process.env.MOODLE_ICS_URL && !calendarOnly) {
     // 'link' = Moodle answered but refused / sent nothing (expired link); 'unreachable' = no connection or
     // Moodle is down (passes by itself); 'failed' = anything else (a bug — see the run's log).
     const error = /^Moodle (401|403|404)|empty/.test(e.message) ? 'link'
-      : e.message === 'fetch failed' || /^Moodle 5\d\d/.test(e.message) ? 'unreachable' : 'failed';
+      : isUnreachable(e) ? 'unreachable' : 'failed';
     try { // shown as a maintenance notice if it keeps failing (maintenance.js)
       await saveProgress({
         'status/moodle': { s: 'set', t: now.getTime(), d: { ...(progress['status/moodle']?.d || {}), error, errorAt: now.toISOString() } },
@@ -235,23 +256,34 @@ if (!calendarOnly && gist.files[MAIL_FILE]) {
 if (!calendarOnly && sem.shnatonYear) {
   try {
     const year = sem.shnatonYear;
-    const ids = [];
-    for (const c of sem.courses) {
-      const r = await fetch(`${SHNATON_API}/courses/code/${c.code}?year=${year}`);
-      const found = r.ok ? (await r.json())[0] : null;
-      if (found?.id) ids.push([c.code, found.id]);
+    let copy = null;
+    let byCode; // [[course code, its groups]]
+    try {
+      const ids = [];
+      for (const c of sem.courses) {
+        const r = await fetch(`${SHNATON_API}/courses/code/${c.code}?year=${year}`);
+        const found = r.ok ? (await r.json())[0] : null;
+        if (found?.id) ids.push([c.code, found.id]);
+      }
+      const res = await fetch(`${SHNATON_API}/courses/groups-with-sessions?year=${year}&courseIds=${ids.map((x) => x[1]).join(',')}`);
+      if (!res.ok) throw new Error(`Shnaton ${res.status}`);
+      const all = await res.json();
+      byCode = ids.map(([code, id]) => [code, all[id]]);
+      direct.shnaton = true;
+    } catch (e) {
+      copy = await relayed('shnaton', e);
+      if (!copy || copy.year !== year) throw e;
+      byCode = sem.courses.filter((c) => copy.groups?.[c.code]).map((c) => [c.code, copy.groups[c.code]]);
+      if (!byCode.length) throw e;
     }
-    const res = await fetch(`${SHNATON_API}/courses/groups-with-sessions?year=${year}&courseIds=${ids.map((x) => x[1]).join(',')}`);
-    if (!res.ok) throw new Error(`Shnaton ${res.status}`);
-    const all = await res.json();
     const prev = gist.files[SHNATON_FILE] ? await fullJson(gist, SHNATON_FILE) : null;
     // a course that came back (nearly) empty is a glitch of the API, not a change: keep the old copy
-    const { snap, skipped } = keepPlausible(prev, Object.fromEntries(ids.map(([code, id]) => [code, courseSnapshot(all[id])])));
+    const { snap, skipped } = keepPlausible(prev, Object.fromEntries(byCode.map(([code, groups]) => [code, courseSnapshot(groups)])));
     if (skipped.length) console.log(`Shnaton: ${skipped.length} course(s) looked incomplete — kept the previous copy`);
     const names = Object.fromEntries(sem.courses.map((c) => [c.code, c.short]));
     const changes = prev ? diffShnaton(prev, snap, ymd(now), names) : [];
     console.log(`Shnaton: ${changes.length} change(s)${prev ? '' : ' (first fetch — saved as the baseline)'}`);
-    const updates = { 'status/shnaton': { s: 'set', t: now.getTime(), d: { at: now.toISOString(), courses: ids.length } } };
+    const updates = { 'status/shnaton': { s: 'set', t: now.getTime(), d: { at: copy?.at || now.toISOString(), courses: byCode.length, ...(copy ? { relay: true } : {}) } } };
     changes.forEach((m, i) => {
       updates[`${INBOX_PREFIX(sem)}shn-${now.getTime()}-${i}`] = {
         s: 'set', t: now.getTime(), d: { kind: 'shnaton', icon: '🏫', text: m.text, course: m.course, at: now.toISOString(), read: false },
@@ -266,6 +298,11 @@ if (!calendarOnly && sem.shnatonYear) {
     await saveProgress(updates, JSON.stringify(snap) !== JSON.stringify(prev) ? { [SHNATON_FILE]: JSON.stringify(snap) } : {});
   } catch (e) {
     console.error('Shnaton check failed:', e.message); // never block the rest of the run
+    try { // lets the Mac know a copy is needed
+      await saveProgress({
+        'status/shnaton': { s: 'set', t: now.getTime(), d: { ...(progress['status/shnaton']?.d || {}), error: isUnreachable(e) ? 'unreachable' : 'failed', errorAt: now.toISOString() } },
+      });
+    } catch { /* next run */ }
   }
 }
 
@@ -400,4 +437,8 @@ if (!sendMorning) {
   });
 }
 if (pushChanged) await writeFiles(gist, { 'push.json': JSON.stringify(push, null, 1) });
+// both sites reached directly again: the Mac's copy isn't needed any more
+if (direct.moodle && direct.shnaton && gist.files[RELAY_FILE]) {
+  try { await writeFiles(gist, { [RELAY_FILE]: null }); } catch (e) { console.error('Relay cleanup failed:', e.message); }
+}
 try { await checkWrites(); } catch (e) { console.error('Write check failed:', e.message); }

@@ -99,7 +99,8 @@ export function maintenanceNotices(sem, index, progress, now = new Date()) {
     } : moodle.error === 'unreachable' ? {
       id: 'moodle-down', icon: '📥',
       title: `אין חיבור למודל ${since} — מטלות חדשות לא מתעדכנות`,
-      fix: `לרוב המודל בתחזוקה וזה עובר לבד. אם המודל עובד בדפדפן ועדיין אין חיבור — ${newLink}`,
+      fix: 'אם המודל עובד בדפדפן, האוניברסיטה כנראה חוסמת את השרת. להשאיר את המק דולק עם אפליקציית הסרגל '
+        + '(⚙️ ← גיבוי למודל — הקישור מוגדר ותקין?), ובינתיים לייבא קובץ: ⚙️ ← 🔌 חיבורים.',
     } : {
       id: 'moodle-failed', icon: '📥',
       title: `הבדיקה במודל נכשלת ${since}`,

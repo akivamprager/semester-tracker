@@ -261,11 +261,15 @@ function connectionsCard() {
   const st = (k) => state.progress[`status/${k}`]?.d;
   const old = (at, hours) => +now() - +new Date(at) > hours * 3600e3;
   const line = (ok, label, text, fix = '') => `<li class="conn ${ok ? 'ok' : 'warn'}">${ok ? '✓' : '⚠️'} <b>${label}</b> — ${text}${!ok && fix ? `<div class="conn-fix">${fix}</div>` : ''}</li>`;
+  // the university sometimes blocks servers abroad; the Mac app then passes the data on (relay.js)
+  const viaMac = (d) => (d.relay ? ' דרך המק' : '');
+  const BLOCKED = 'האוניברסיטה חוסמת כרגע את השרת. הנתונים מגיעים דרך המק, כשהוא דולק ואפליקציית הסרגל מוגדרת (⚙️ ← גיבוי למודל).';
   const lines = [];
   const moodle = st('moodle');
   if (moodle) {
-    lines.push(line(!old(moodle.at, 6), '📥 מודל', `נבדק ${agoLabel(moodle.at)} (${moodle.events} אירועים). מטלות חדשות, מועדים שזזו ומטלות שנמחקו מתעדכנים לבד.`,
-      'לא נבדק כבר כמה שעות — ייתכן שהקישור למודל פג (קישור חדש ב-GitHub secret <bdi>MOODLE_ICS_URL</bdi>).'));
+    lines.push(line(!old(moodle.at, moodle.relay ? 26 : 6), '📥 מודל', `נבדק ${agoLabel(moodle.at)}${viaMac(moodle)} (${moodle.events} אירועים). מטלות חדשות, מועדים שזזו ומטלות שנמחקו מתעדכנים לבד.`,
+      moodle.error === 'unreachable' || moodle.relay ? BLOCKED
+        : 'לא נבדק כבר כמה שעות — ייתכן שהקישור למודל פג (קישור חדש ב-GitHub secret <bdi>MOODLE_ICS_URL</bdi>).'));
   }
   const mail = st('mail');
   if (mail) {
@@ -274,7 +278,8 @@ function connectionsCard() {
   }
   const shnaton = st('shnaton');
   if (shnaton) {
-    lines.push(line(!old(shnaton.at, 8), '🏫 שנתון', `נבדק ${agoLabel(shnaton.at)} (${shnaton.courses} קורסים). שינוי בשעות, בכיתות או במרצים מגיע ל-🔔.`));
+    lines.push(line(!old(shnaton.at, shnaton.relay ? 50 : 8), '🏫 שנתון', `נבדק ${agoLabel(shnaton.at)}${viaMac(shnaton)} (${shnaton.courses} קורסים). שינוי בשעות, בכיתות או במרצים מגיע ל-🔔.`,
+      shnaton.error === 'unreachable' || shnaton.relay ? BLOCKED : ''));
   }
   const panopto = state.sem.panopto && st('panopto');
   if (panopto) {

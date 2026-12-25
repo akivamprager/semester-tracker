@@ -334,8 +334,20 @@ private struct Empty: View {
 
 struct SettingsView: View {
     @EnvironmentObject var model: Model
+
+    private var relayStatus: String {
+        guard model.hasMoodleLink else {
+            return "כשהאוניברסיטה חוסמת את השרת, המק מעביר לו את המודל והשנתון. במודל: לוח שנה ← ייצוא ← כל הקורסים ← קבל כתובת, ולהדביק כאן."
+        }
+        let ud = UserDefaults.standard
+        if let e = ud.string(forKey: Relay.errorKey) { return "⚠️ \(e)" }
+        guard let sent = ud.object(forKey: Relay.sentKey) as? Date else { return "מוגדר — הקישור ב-Keychain. מועבר רק כשהשרת חסום." }
+        return "מוגדר. הועבר לאחרונה: \(Fmt.day(sent))"
+    }
+
     let close: () -> Void
     @State private var token = ""
+    @State private var moodleLink = ""
     @State private var atLogin = false
     @AppStorage(MenuBarMode.key) private var mode = MenuBarMode.full.rawValue
     @AppStorage(HebrewDate.key) private var hebrewDate = false
@@ -385,12 +397,24 @@ struct SettingsView: View {
                     if model.hasToken { Button("הסר") { model.setToken(nil) } }
                 }
             }
+            if model.hasToken {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("גיבוי למודל").font(.callout.weight(.medium))
+                    Text(relayStatus).font(.caption).foregroundStyle(.secondary)
+                    HStack {
+                        SecureField("https://moodle.huji.ac.il/…", text: $moodleLink)
+                        Button("שמור") { let l = moodleLink; moodleLink = ""; Task { await model.setMoodleLink(l) } }.disabled(moodleLink.isEmpty)
+                        if model.hasMoodleLink { Button("הסר") { Task { await model.setMoodleLink(nil) } } }
+                    }
+                    if let m = model.moodleMessage { Text(m).font(.caption) }
+                }
+            }
             HStack {
                 Spacer()
                 Button("סגור", action: close)
             }
         }
         .padding(14)
-        .onAppear { atLogin = model.launchAtLogin }
+        .onAppear { atLogin = model.launchAtLogin; model.moodleMessage = nil }
     }
 }

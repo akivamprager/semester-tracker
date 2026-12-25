@@ -213,6 +213,8 @@ final class Model: ObservableObject {
     @Published var lastFetch: Date?
     @Published var hasToken = Keychain.token != nil
     @Published var hebcal = Hebcal.cached()
+    @Published var hasMoodleLink = Keychain.moodleLink != nil
+    @Published var moodleMessage: String? // result of saving the link
 
     private var tick: Timer?
 
@@ -225,6 +227,7 @@ final class Model: ObservableObject {
                 // widget-only mode: nothing here to keep fresh (the widget fetches by itself)
                 let hidden = UserDefaults.standard.string(forKey: MenuBarMode.key) == MenuBarMode.hidden.rawValue
                 if !hidden, (self.lastFetch.map { Date().timeIntervalSince($0) > 300 } ?? true) { await self.refresh() }
+                await Relay.runIfDue() // also in widget-only mode: the job may be waiting for it
             }
         }
         // re-register after a reinstall, so login launches the current copy
@@ -266,6 +269,10 @@ final class Model: ObservableObject {
     var maintenance: [Notice] {
         var list = summary?.maintenance ?? []
         if let n = Hebcal.notice(hebcal, now: now) { list.append(n) }
+        if UserDefaults.standard.bool(forKey: Relay.needsLinkKey), !hasMoodleLink {
+            list.append(Notice(id: "relay-link", icon: "📥", title: "המודל חסום לשרת — המק יכול להעביר את הנתונים",
+                               fix: "להדביק את הקישור ללוח השנה מהמודל: ⚙️ כאן ← גיבוי למודל."))
+        }
         if let exp = UserDefaults.standard.object(forKey: "tokenExpiry") as? Date, exp.timeIntervalSince(now) < 21 * 86400 {
             let days = Int(ceil(exp.timeIntervalSince(now) / 86400))
             list.append(Notice(id: "token/mac", icon: "🔑",
@@ -293,6 +300,26 @@ final class Model: ObservableObject {
         UserDefaults.standard.removeObject(forKey: "tokenCheckedAt") // check the new one
         UserDefaults.standard.removeObject(forKey: "tokenExpiry")
         Task { await checkToken(); now = Date() }
+    }
+
+    /// Checks that the link works, keeps it in the Keychain and passes the calendar on if needed.
+    func setMoodleLink(_ link: String?) async {
+        guard let link = link?.trimmingCharacters(in: .whitespacesAndNewlines), !link.isEmpty else {
+            Keychain.saveMoodleLink(nil); hasMoodleLink = false; moodleMessage = nil
+            return
+        }
+        moodleMessage = "בודק…"
+        do {
+            let events = try await Relay.moodle(link).components(separatedBy: "BEGIN:VEVENT").count - 1
+            Keychain.saveMoodleLink(link)
+            hasMoodleLink = Keychain.moodleLink != nil
+            moodleMessage = "✓ עובד (\(events) אירועים)"
+            Relay.reset()
+            await Relay.runIfDue()
+        } catch {
+            moodleMessage = "⚠️ \(error.localizedDescription)"
+        }
+        objectWillChange.send()
     }
 
     /// next to the clock: the running class, else today's next one, else what's waiting

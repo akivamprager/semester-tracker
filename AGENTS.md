@@ -94,6 +94,12 @@ fill in what needs judgment from the course pages and emails. Refresh `sunsets` 
 the Panopto folder ids, and switch `default` in `semesters/index.json` once classes start and no
 exams are left in the old semester.
 
+## Known trouble: Moodle or the Shnaton "unreachable"
+
+Usually not an outage: the university blocks servers abroad at times (README → When the university blocks
+the job). Compare with a request from the maintainer's Mac before calling it down. Until a copy arrives
+through the Mac, new deadlines are missing: say so, and suggest a manual import (⚙️ → 🔌 חיבורים).
+
 ## Decisions already made (don't reopen without a new reason)
 
 - **No framework, no build step**, plain ES modules + morphdom. lit-html was considered and
@@ -110,6 +116,8 @@ exams are left in the old semester.
 
 ## Open items (update as they close)
 
+- The block on Moodle and the Shnaton (began 21.12.2026, constant from 24.12): the Mac relay is new, so
+  check that it works in practice (`status/moodle` shows `relay: true`). `huji-rooms` has no relay yet.
 - Semester B 2026/27: waiting for the maintainer's courses and groups.
 - The Google script's `GIST_TOKEN` expires on 30.6.2027: replace it with the no-expiry gist token the
   job uses. The app shows a 🔧 notice three weeks before.

@@ -128,6 +128,15 @@ itself (sandboxed, network only). The first build asks for the calendar address 
 the gist), kept in `mac/gist.local`. Icon: `node tools/make-icons.mjs` also writes
 `mac/AppIcon.icns`.
 
+### When the university blocks the job
+Since 12/2026 `moodle.huji.ac.il` and `shnaton.huji.ac.il` are at times unreachable for servers abroad
+(GitHub and Google both), while they work from Israel. The job then records `error: 'unreachable'` in
+`status/moodle` / `status/shnaton`; the Mac app (`mac/Sources/App/Relay.swift`) checks hourly and only
+then uploads a copy to the private gist (`relay.json`: the calendar about every 2 hours, the Shnaton daily,
+without staff emails). The job uses it if it's newer than its last check (`relay.js`), marks the status
+`relay: true`, and deletes the file once it reaches both sites by itself. The Mac needs the gist token and
+Moodle's calendar export address (panel → ⚙️ → גיבוי למודל), kept in the Keychain, and must be on.
+
 ## Security notes
 - **Two gists.** A secret gist (and its whole history) is readable by anyone with its address.
   So the *private* gist (`semester-tracker-progress`: progress, push subscriptions, emails,
@@ -136,7 +145,8 @@ the gist), kept in `mac/gist.local`. Icon: `node tools/make-icons.mjs` also writ
   `calendar.ics` and `widget.json` — the calendar link points there and may be shared. The app
   splits an older combined gist by itself and asks (⚙️) to delete the old one.
 - **Secrets** live only in GitHub secrets (`GIST_TOKEN`, `VAPID_PRIVATE_KEY`, `MOODLE_ICS_URL`,
-  `PANOPTO_*`), Apps Script properties, the browser (gist token) and the macOS Keychain.
+  `PANOPTO_*`), Apps Script properties, the browser (gist token) and the macOS Keychain
+  (gist token, Moodle calendar address).
 - **Job supply chain:** actions pinned to commits, dependencies from `package-lock.json`
   (`npm ci --ignore-scripts`), read-only `GITHUB_TOKEN`. Logs print counts only (public repo).
 - **Site:** a Content-Security-Policy allows only this site's scripts and GitHub/Google Fonts
